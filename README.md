@@ -90,6 +90,8 @@ gcloud builds submit --project=hvac-app-515123 --region=us-central1 --config=clo
 
 The preview serves the homepage with account operations unavailable. It uses a separate `-preview` service, with Cloud Run's default authenticated access for a new service. `.gcloudignore` and `.dockerignore` limit build inputs to application source and build files.
 
+The [submission evidence checklist](docs/SUBMISSION.md) covers production setup, deployment acceptance and AI contributions.
+
 ### Full release to Cloud Run
 
 Configure GitHub repository variables `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL`, and `NEXT_PUBLIC_MAPBOX_TOKEN`. Use the production HTTPS origin, hosted publishable key, and domain-restricted public Mapbox token. Store the deployment credential in Actions secret `GCP_SA_KEY`. The workflow targets project `hvac-app-515123`, region `us-central1`.

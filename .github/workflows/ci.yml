@@ -1,0 +1,121 @@
+name: Verify HVAC Connect
+on:
+  push:
+
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Verify Linux container startup
+        run: |
+          docker build -t hvac-container-check .
+          container=$(docker run -d -p 127.0.0.1:8080:8080 hvac-container-check)
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          curl --fail --retry 12 --retry-delay 2 --retry-all-errors http://127.0.0.1:8080/login --output /dev/null
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: public-browser-failure
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+  local-auth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start isolated local Supabase
+        run: |
+          npx supabase start > /tmp/hvac-supabase-start.log 2>&1
+          npx supabase status -o env > /tmp/hvac-supabase-env
+      - name: Configure local test environment
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from "node:fs";
+          const values = Object.fromEntries(readFileSync("/tmp/hvac-supabase-env", "utf8").split("\n").flatMap(line => {
+            const match = line.match(/^([A-Z_]+)="?(.*?)"?$/);
+            return match ? [[match[1], match[2]]] : [];
+          }));
+          const url = values.API_URL;
+          const key = values.PUBLISHABLE_KEY || values.ANON_KEY;
+          const secret = values.SERVICE_ROLE_KEY;
+          if (!url || !key || !secret) throw new Error("Supabase status omitted a required local key.");
+          console.log("::add-mask::" + secret);
+          const common = "NEXT_PUBLIC_SUPABASE_URL=" + url + "\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=" + key + "\nNEXT_PUBLIC_SITE_URL=http://127.0.0.1:3000\n";
+          writeFileSync(".env.local", common);
+          writeFileSync(".env.test.local", common + "SUPABASE_SERVICE_ROLE_KEY=" + secret + "\n");
+          NODE
+      - run: npm run db:test
+      - run: npm run build
+      - run: npm run test:e2e:auth
+      - name: Stop local test services
+        if: always()
+        run: npx supabase stop --no-backup
+  deploy:
+    name: Release HVAC Connect to Cloud Run
+    needs: [application, local-auth]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      GCP_PROJECT_ID: hvac-app-515123
+      GCP_REGION: us-central1
+      SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+      MAPBOX_TOKEN: ${{ vars.NEXT_PUBLIC_MAPBOX_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate public release configuration
+        run: |
+          : "${SUPABASE_URL:?Configure the hosted Supabase URL}"
+          : "${PUBLISHABLE_KEY:?Configure the publishable key}"
+          : "${SITE_URL:?Configure the canonical Cloud Run origin}"
+          [[ "$MAPBOX_TOKEN" == pk.* ]] || { echo "::error::Configure the restricted public Mapbox token"; exit 1; }
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Build image and release
+        run: |
+          gcloud builds submit . \
+            --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --config=cloudbuild.yaml \
+            --service-account="projects/$GCP_PROJECT_ID/serviceAccounts/github-actions-deployer@$GCP_PROJECT_ID.iam.gserviceaccount.com" \
+            --gcs-source-staging-dir="gs://$GCP_PROJECT_ID-github-build-source/release" \
+            --substitutions="_DEPLOY_MODE=full,_SUPABASE_URL=$SUPABASE_URL,_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY,_SITE_URL=$SITE_URL,_MAPBOX_TOKEN=$MAPBOX_TOKEN" --quiet
+      - name: Verify public service
+        run: |
+          url=$(gcloud run services describe hvac-app --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)')
+          curl --fail --retry 4 --retry-all-errors "$url/login" --output /dev/null
+          echo "Released $GITHUB_SHA to $url" >> "$GITHUB_STEP_SUMMARY"

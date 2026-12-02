@@ -26,6 +26,12 @@ jobs:
       - run: npm run typecheck
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - name: Verify Linux container startup
+        run: |
+          docker build -t hvac-container-check .
+          container=$(docker run -d -p 127.0.0.1:8080:8080 hvac-container-check)
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          curl --fail --retry 12 --retry-delay 2 --retry-all-errors http://127.0.0.1:8080/login --output /dev/null
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

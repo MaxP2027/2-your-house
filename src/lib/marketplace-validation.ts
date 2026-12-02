@@ -2,6 +2,10 @@ import { z } from "zod";
 
 const uuid = z.string().uuid("Choose a valid record.");
 const text = (min: number, max: number) => z.string().trim().min(min).max(max);
+const photoPath = z
+  .string()
+  .max(100)
+  .regex(/^[a-f0-9-]+\/[a-f0-9-]+\.(jpg|png|webp)$/);
 const timestamp = z
   .string()
   .datetime({ offset: true, message: "Enter a valid appointment time." });
@@ -24,10 +28,28 @@ export const marketplaceActionSchema = z
         ends_at: timestamp,
       })
       .strict(),
+    z
+      .object({
+        action: z.literal("readUpdates"),
+        ids: z.array(uuid).min(1).max(100),
+      })
+      .strict(),
+    z
+      .object({ action: z.literal("submitLicense"), photo_path: photoPath })
+      .strict(),
+    z
+      .object({
+        action: z.literal("reviewLicense"),
+        technician_id: uuid,
+        submission_path: photoPath,
+        decision: z.enum(["approved", "rejected"]),
+      })
+      .strict(),
     z.object({ action: z.literal("removeSlot"), slot_id: uuid }).strict(),
     z
       .object({
         action: z.literal("request"),
+        photo_path: photoPath.optional(),
         slot_id: uuid,
         description: text(10, 2000),
         address: text(5, 300),
@@ -48,6 +70,7 @@ export const marketplaceActionSchema = z
     z
       .object({
         action: z.literal("message"),
+        photo_path: photoPath.optional(),
         conversation_id: uuid,
         body: text(1, 2000),
       })

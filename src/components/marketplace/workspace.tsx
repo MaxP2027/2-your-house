@@ -21,6 +21,7 @@ import type {
 } from "./types";
 import { localDate, slotTime } from "./types";
 import RequestForm from "./request-form";
+import { ImagePicker, PrivateImage } from "./private-image";
 import ProfileEditor from "./profile-editor";
 const LocationMap = dynamic(() => import("./location-map"), {
   ssr: false,
@@ -49,6 +50,14 @@ export default function Workspace({
   const [draft, setDraft] = useState(""),
     [day, setDay] = useState(() => localDate()),
     [mapView, setMapView] = useState(false);
+  const [historyDate, setHistoryDate] = useState("");
+  const [attachment, setAttachment] = useState<{
+    chat: string;
+    path: string | null;
+    blocked: boolean;
+  }>();
+  const [pickerVersion, setPickerVersion] = useState(0);
+  const [license, setLicense] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState("all"),
     [lastSynced, setLastSynced] = useState("");
   const [now, setNow] = useState(0);
@@ -228,6 +237,41 @@ export default function Workspace({
         .filter((m) => m.conversation_id === conversation.id)
         .sort((a, b) => a.created_at.localeCompare(b.created_at))
     : [];
+  const visibleRequests = ownRequests.filter(
+    (r) =>
+      (statusFilter === "all" || r.status === statusFilter) &&
+      (!historyDate || localDate(new Date(r.starts_at)) === historyDate),
+  );
+  const photo = attachment?.chat === conversation?.id ? attachment?.path : null;
+  const uploadBlocked =
+    attachment?.chat === conversation?.id && attachment?.blocked;
+  const updates = data?.updates ?? [];
+  const chatReadIds =
+    view === "messages"
+      ? updates
+          .filter((u) => u.conversation_id === conversation?.id)
+          .slice(0, 100)
+          .map((u) => u.id)
+          .join(",")
+      : "";
+  useEffect(() => {
+    if (!chatReadIds) return;
+    const controller = new AbortController();
+    void fetch("/api/marketplace", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "readUpdates",
+        ids: chatReadIds.split(","),
+      }),
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (response.ok) void load();
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [chatReadIds, load]);
   const heading = {
     discover: "Find a technician",
     requests:
@@ -242,7 +286,9 @@ export default function Workspace({
         {nav.map(({ id, label, Icon }) => (
           <button
             key={id}
+            title={label}
             className={view === id ? "active" : ""}
+            aria-label={label}
             aria-pressed={view === id}
             onClick={() => {
               setView(id);
@@ -251,6 +297,10 @@ export default function Workspace({
           >
             <Icon size={18} aria-hidden="true" />
             {label}
+            {(id === "messages" || id === "requests") &&
+              updates.some((u) =>
+                id === "messages" ? u.conversation_id : u.request_id,
+              ) && <span> · New</span>}
           </button>
         ))}
       </nav>
@@ -350,6 +400,12 @@ export default function Workspace({
                               {tech.display_name.slice(0, 1).toUpperCase()}
                             </div>
                             <h2>{tech.display_name}</h2>
+                            <p>
+                              License status:{" "}
+                              {tech.credential_status === "approved"
+                                ? "Verified"
+                                : "Unverified"}
+                            </p>
                             <p className="icon-line">
                               <MapPin size={16} aria-hidden="true" />
                               {tech.city}
@@ -416,6 +472,14 @@ export default function Workspace({
                     Track each visit from request to completion.
                   </p>
                   <label className="inline-label">
+                    Visit date
+                    <input
+                      type="date"
+                      value={historyDate}
+                      onChange={(e) => setHistoryDate(e.target.value)}
+                    />
+                  </label>
+                  <label className="inline-label">
                     Status
                     <select
                       value={statusFilter}
@@ -437,12 +501,27 @@ export default function Workspace({
                   </label>
                 </div>
                 <div className="request-list">
-                  {ownRequests
-                    .filter(
-                      (r) =>
-                        statusFilter === "all" || r.status === statusFilter,
-                    )
-                    .map((request) => (
+                  {visibleRequests.map((request) => (
+                    <div key={request.id}>
+                      {updates.some((u) => u.request_id === request.id) && (
+                        <button
+                          disabled={busy}
+                          onClick={() =>
+                            void mutate(
+                              {
+                                action: "readUpdates",
+                                ids: updates
+                                  .filter((u) => u.request_id === request.id)
+                                  .slice(0, 100)
+                                  .map((u) => u.id),
+                              },
+                              "Visit update viewed: " + request.status,
+                            )
+                          }
+                        >
+                          View booking update
+                        </button>
+                      )}
                       <RequestCard
                         key={request.id}
                         request={request}
@@ -452,10 +531,9 @@ export default function Workspace({
                         mutate={mutate}
                         openChat={openChat}
                       />
-                    ))}
-                  {!ownRequests.some(
-                    (r) => statusFilter === "all" || r.status === statusFilter,
-                  ) && (
+                    </div>
+                  ))}
+                  {!visibleRequests.length && (
                     <div className="work-card empty">
                       <h2>No requests here yet.</h2>
                       <p>
@@ -563,6 +641,64 @@ export default function Workspace({
                 </div>
               </>
             )}
+            {view === "profile" && data.ownTechnician && (
+              <section className="work-card">
+                <h2>License review</h2>
+                <p>
+                  Status: {data.ownTechnician.credential_status || "unverified"}
+                </p>
+                <ImagePicker
+                  bucket="technician-licenses"
+                  onChange={(path) => setLicense(path)}
+                />
+                <button
+                  disabled={busy || !license}
+                  onClick={async () => {
+                    if (
+                      await mutate(
+                        { action: "submitLicense", photo_path: license },
+                        "License submitted for review.",
+                      )
+                    )
+                      setLicense(null);
+                  }}
+                >
+                  Submit for review
+                </button>
+              </section>
+            )}
+            {data.licenses
+              ?.filter((l) => l.technician_id !== data.userId)
+              .map((l) => (
+                <section key={l.photo_path} className="work-card">
+                  <h2>Review license for {l.name}</h2>
+                  <PrivateImage
+                    path={l.photo_path}
+                    bucket="technician-licenses"
+                  />
+                  {(["approved", "rejected"] as const).map((decision) => (
+                    <button
+                      key={decision}
+                      disabled={busy}
+                      onClick={() =>
+                        void mutate(
+                          {
+                            action: "reviewLicense",
+                            technician_id: l.technician_id,
+                            submission_path: l.photo_path,
+                            decision,
+                          },
+                          "Review saved.",
+                        )
+                      }
+                    >
+                      {decision === "approved"
+                        ? "Approve license"
+                        : "Reject license"}
+                    </button>
+                  ))}
+                </section>
+              ))}
             {view === "profile" && (
               <ProfileEditor
                 profile={data.ownTechnician}
@@ -648,6 +784,9 @@ export default function Workspace({
                                     : conversation.technician_name}
                               </span>
                               <p>{m.body}</p>
+                              {m.photo_path && (
+                                <PrivateImage path={m.photo_path} />
+                              )}
                               <time dateTime={m.created_at}>
                                 {new Date(m.created_at).toLocaleString([], {
                                   month: "short",
@@ -672,18 +811,22 @@ export default function Workspace({
                                 {
                                   action: "message",
                                   conversation_id: conversation.id,
-                                  body: draft,
+                                  body: draft.trim() || "Photo",
+                                  ...(photo ? { photo_path: photo } : {}),
                                 },
                                 "Message sent.",
                               )
-                            )
+                            ) {
                               setDraft("");
+                              setAttachment(undefined);
+                              setPickerVersion((n) => n + 1);
+                            }
                           }}
                         >
                           <label>
                             Message
                             <textarea
-                              required
+                              required={!photo}
                               maxLength={2000}
                               rows={3}
                               value={draft}
@@ -692,9 +835,25 @@ export default function Workspace({
                               placeholder="Write your message…"
                             />
                           </label>
+                          <ImagePicker
+                            key={conversation.id + pickerVersion}
+                            onChange={(path, blocked) =>
+                              setAttachment({
+                                chat: conversation.id,
+                                path,
+                                blocked,
+                              })
+                            }
+                          />
                           <div className="section-heading">
                             <span className="muted">{draft.length}/2000</span>
-                            <button disabled={busy || !draft.trim()}>
+                            <button
+                              disabled={
+                                busy ||
+                                uploadBlocked ||
+                                (!draft.trim() && !photo)
+                              }
+                            >
                               {busy ? "Sending…" : "Send message"}
                             </button>
                           </div>
@@ -751,6 +910,7 @@ function RequestCard({
         <span className={"status-badge status-" + r.status}>{r.status}</span>
       </div>
       <p className="request-description">{r.description}</p>
+      {r.photo_path && <PrivateImage path={r.photo_path} />}
       {r.address ? (
         <p className="icon-line">
           <MapPin size={17} aria-hidden="true" />

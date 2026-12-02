@@ -6,6 +6,7 @@ export const technicianSchema = z.object({
   city: z.string(),
   bio: z.string(),
   services: z.string(),
+  credential_status: z.string().optional(),
   accepting_requests: z.boolean(),
 });
 export const slotSchema = z.object({
@@ -20,6 +21,7 @@ export const serviceRequestSchema = z.object({
   technician_id: z.string().uuid(),
   slot_id: z.string().uuid(),
   description: z.string(),
+  photo_path: z.string().nullish(),
   status: z.enum(["pending", "accepted", "declined", "cancelled", "completed"]),
   approx_lat: z.number(),
   approx_lng: z.number(),
@@ -43,6 +45,7 @@ export const messageSchema = z.object({
   conversation_id: z.string().uuid(),
   sender_id: z.string().uuid(),
   body: z.string(),
+  photo_path: z.string().nullish(),
   created_at: z.string(),
 });
 export const marketplaceSnapshotSchema = z.object({
@@ -53,6 +56,25 @@ export const marketplaceSnapshotSchema = z.object({
   requests: z.array(serviceRequestSchema),
   conversations: z.array(conversationSchema),
   messages: z.array(messageSchema),
+  updates: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        request_id: z.string().uuid().nullable(),
+        conversation_id: z.string().uuid().nullable(),
+      }),
+    )
+    .default([]),
+  licenses: z
+    .array(
+      z.object({
+        technician_id: z.string().uuid(),
+        name: z.string(),
+        photo_path: z.string(),
+        status: z.string(),
+      }),
+    )
+    .default([]),
   ownTechnician: technicianSchema.nullable(),
 });
 export type Technician = z.infer<typeof technicianSchema>;

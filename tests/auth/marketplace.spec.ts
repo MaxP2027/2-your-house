@@ -265,6 +265,17 @@ test("private booking, slot conflicts, messaging, and address access follow the 
         (value) => value.conversation_id === conversation.id,
       ),
     ).toHaveLength(2);
+    const imagePath = winner.id + "/" + randomUUID() + ".png";
+    const storage = winner.direct.storage.from("visit-photos");
+    const uploaded = await storage.upload(imagePath, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j7S8AAAAASUVORK5CYII=", "base64"), {contentType:"image/png"});
+    expect(uploaded.error).toBeNull();
+    try {
+      await mutate(winner,{action:"message",conversation_id:conversation.id,body:"Photo",photo_path:imagePath});
+      expect((await tech.direct.storage.from("visit-photos").download(imagePath)).error).toBeNull();
+      expect((await unrelated.direct.storage.from("visit-photos").download(imagePath)).error).toBeTruthy();
+    } finally {
+      await admin.storage.from("visit-photos").remove([imagePath]);
+    }
     await page.getByText("Your account", { exact: true }).click();
     await page.getByRole("button", { name: "Log out", exact: true }).click();
     await expect(page).toHaveURL(siteURL + "/");

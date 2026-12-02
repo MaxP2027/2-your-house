@@ -25,20 +25,26 @@ export async function GET(request: NextRequest) {
   if (
     !tokenHash ||
     tokenHash.length > 512 ||
-    type !== "email" ||
+    (type !== "email" && type !== "recovery") ||
     (next && next !== "/dashboard")
   ) {
-    return redirect("/check-email?error=invalid");
+    return redirect(
+      type === "recovery" ? "/recover?expired=1" : "/check-email?error=invalid",
+    );
   }
   try {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.auth.verifyOtp({
       token_hash: tokenHash,
-      type: "email",
+      type,
     });
     if (error || !data.user?.email_confirmed_at)
-      return redirect("/check-email?error=invalid");
-    return redirect("/dashboard");
+      return redirect(
+        type === "recovery"
+          ? "/recover?expired=1"
+          : "/check-email?error=invalid",
+      );
+    return redirect(type === "recovery" ? "/reset-password" : "/dashboard");
   } catch {
     return redirect("/check-email?error=unavailable");
   }

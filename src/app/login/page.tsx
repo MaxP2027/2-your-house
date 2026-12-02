@@ -18,6 +18,7 @@ export default async function Page({
       links={
         <>
           <Link href="/signup">Create an account</Link>
+          <Link href="/recover">Forgot your password?</Link>
           <Link href="/check-email">Email confirmation help</Link>
         </>
       }

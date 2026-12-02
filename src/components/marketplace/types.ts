@@ -4,6 +4,7 @@ export type Technician = {
   city: string;
   bio: string;
   services: string;
+  credential_status?: string;
   accepting_requests: boolean;
 };
 export type Slot = {
@@ -18,6 +19,7 @@ export type ServiceRequest = {
   technician_id: string;
   slot_id: string;
   description: string;
+  photo_path?: string | null;
   status: "pending" | "accepted" | "declined" | "cancelled" | "completed";
   approx_lat: number;
   approx_lng: number;
@@ -41,6 +43,7 @@ export type Message = {
   conversation_id: string;
   sender_id: string;
   body: string;
+  photo_path?: string | null;
   created_at: string;
 };
 export type MarketplaceData = {
@@ -51,6 +54,17 @@ export type MarketplaceData = {
   requests: ServiceRequest[];
   conversations: Conversation[];
   messages: Message[];
+  updates?: {
+    id: string;
+    request_id: string | null;
+    conversation_id: string | null;
+  }[];
+  licenses?: {
+    technician_id: string;
+    name: string;
+    photo_path: string;
+    status: string;
+  }[];
   ownTechnician: Technician | null;
 };
 export type Mutation = (

@@ -1,5 +1,6 @@
 "use client";
 import { useState, useMemo, useCallback } from "react";
+import { ImagePicker } from "./private-image";
 import dynamic from "next/dynamic";
 import type { Slot, Technician, Mutation, MapPoint } from "./types";
 import { slotTime } from "./types";
@@ -23,6 +24,8 @@ export default function RequestForm({
   const [latitude, setLatitude] = useState(""),
     [longitude, setLongitude] = useState("");
   const [validation, setValidation] = useState("");
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [uploadBlocked, setUploadBlocked] = useState(false);
   const pick = useCallback((lat: number, lng: number) => {
     setLatitude(String(lat));
     setLongitude(String(lng));
@@ -53,6 +56,7 @@ export default function RequestForm({
       await mutate(
         {
           action: "request",
+          ...(photo ? { photo_path: photo } : {}),
           slot_id: values.slot_id,
           description: values.description,
           address: values.address,
@@ -116,6 +120,12 @@ export default function RequestForm({
             placeholder="Street address, city, state and postal code"
           />
         </label>
+        <ImagePicker
+          onChange={(path, blocked) => {
+            setPhoto(path);
+            setUploadBlocked(blocked);
+          }}
+        />
         <LocationMap points={points} onPick={pick} />
         <div className="field-pair">
           <label>
@@ -144,7 +154,7 @@ export default function RequestForm({
           </label>
         </div>
         {validation && <p role="alert">{validation}</p>}
-        <button disabled={busy || slots.length === 0}>
+        <button disabled={busy || uploadBlocked || slots.length === 0}>
           {busy ? "Sending…" : "Send appointment request"}
         </button>
       </form>

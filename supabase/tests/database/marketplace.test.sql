@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(36);
 insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values
 ('20000000-0000-0000-0000-000000000001','market-customer@example.test',now(),'{"full_name":"Customer One","role":"customer"}'),
 ('20000000-0000-0000-0000-000000000002','market-tech@example.test',now(),'{"full_name":"Technician One","role":"technician"}'),
@@ -24,6 +24,9 @@ select lives_ok($$select public.marketplace_mutate(jsonb_build_object('action','
 select set_config('test.conv',(public.marketplace_snapshot()->'conversations'->0->>'id'),true);
 select lives_ok($$select public.marketplace_mutate(jsonb_build_object('action','message','conversation_id',current_setting('test.conv'),'body','My air conditioner stopped cooling.'))$$,'Participant sends a message');
 select is(jsonb_array_length(public.marketplace_snapshot()->'messages'),1,'Persisted message appears in snapshot');
+select is(jsonb_array_length(public.marketplace_snapshot()->'updates'),0,'Sender starts without incoming updates');
+select throws_ok($$select public.marketplace_mutate(jsonb_build_object('action','message','conversation_id',current_setting('test.conv'),'body','Photo','photo_path','20000000-0000-0000-0000-000000000003/invalid.jpg'))$$,'22023','Upload unavailable','Cannot reference another member upload');
+select throws_ok($$select public.marketplace_mutate(jsonb_build_object('action','reviewLicense','technician_id','20000000-0000-0000-0000-000000000002','decision','approved'))$$,'42501','Reviewer required','Ordinary account cannot approve license');
 select lives_ok($$select public.marketplace_mutate(jsonb_build_object('action','request','slot_id',current_setting('test.slot'),'description','My air conditioner is not cooling the house.','address','123 Test Street, Chicago','latitude',41.881234,'longitude',-87.621234))$$,'Customer requests a slot');
 select set_config('test.req',(public.marketplace_snapshot()->'requests'->0->>'id'),true);
 select is(jsonb_array_length(public.marketplace_snapshot()->'conversations'),1,'Booking reuses existing conversation');

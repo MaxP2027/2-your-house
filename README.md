@@ -4,7 +4,7 @@ A web application connecting homeowners with independent HVAC technicians in the
 
 **Author:** Maximiliano Perez
 
-**Current increment:** Sprint 2 on `sprint-2/requests-and-messaging`. Local development only; no production deployment has been performed.
+**Current increment:** Sprint 3. Track hosted acceptance in [SCRUM-22](https://2yourhouse.atlassian.net/browse/SCRUM-22).
 
 ## What works in this increment
 
@@ -66,7 +66,7 @@ npm.cmd run db:test
 
 Build before type-checking on a fresh checkout so Next.js generates route types. For real local account/booking tests, configure the ignored `.env.test.local` as described in the [test guide](docs/SPRINT-2.md#validation), then run `npm.cmd run test:e2e:auth`.
 
-`npm.cmd run build` and `npm.cmd run start` serve a local production build. [GitHub Actions](.github/workflows/ci.yml) checks pushes and pull requests. On Sprint 2 pushes it also tests against isolated Supabase and deploys the homepage preview after both jobs pass and deployment secrets are available. Executed results and remaining verification are recorded in the [report](docs/SPRINT-2-REPORT.md).
+GitHub Actions runs application and isolated Supabase tests on every push and PR. A passing push to main starts the release job.
 
 ## Structure
 
@@ -90,19 +90,14 @@ gcloud builds submit --project=hvac-app-515123 --region=us-central1 --config=clo
 
 The preview serves the homepage with account operations unavailable. It uses a separate `-preview` service, with Cloud Run's default authenticated access for a new service. `.gcloudignore` and `.dockerignore` limit build inputs to application source and build files.
 
-### Automatic preview deployment from GitHub
+### Full release to Cloud Run
 
-On a push to `sprint-2/requests-and-messaging`, GitHub Actions runs both the application checks and the isolated Supabase suite. The deploy job submits `cloudbuild.yaml` only after both jobs pass and the deployment secrets are present. It deploys `hvac-app-preview` with authenticated access and records its URL in the Actions run summary.
+Configure GitHub repository variables `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL`, and `NEXT_PUBLIC_MAPBOX_TOKEN`. Use the production HTTPS origin, hosted publishable key, and domain-restricted public Mapbox token. Store the deployment credential in Actions secret `GCP_SA_KEY`. The workflow targets project `hvac-app-515123`, region `us-central1`.
 
-One-time setup in Google Cloud project `hvac-app-515123`:
+Enable Cloud Build, Cloud Run, IAM Credentials and Artifact Registry. Provide private bucket `hvac-app-515123-github-build-source` and registry `hvac-app`. The deployer submits builds as the build identity. That identity needs staging object access, registry write, Cloud Run deploy, runtime service account use and log write. Grant public invocation on the production service. Use the Cloud Run origin as the Supabase site URL, configure allowed redirects and SMTP, and apply reviewed migrations before releasing.
 
-1. Enable Cloud Run, Cloud Build, Artifact Registry, and IAM Service Account Credentials. Create a standard Docker repository named `hvac-app` in `us-central1` and a private Cloud Storage bucket named `hvac-app-515123-github-build-source` for staging uploads.
-2. Create `github-actions-deployer`. Grant Cloud Build Editor, Cloud Run Developer, and Logs Writer on the project. Grant Artifact Registry Writer on the `hvac-app` repository and Storage Admin on the staging bucket only. Grant Service Account User to the deployer on its own identity (to submit builds as itself) and the Cloud Run runtime identity (`986702390468-compute@developer.gserviceaccount.com` for this project).
-3. Create a JSON key for that account and put it directly into the GitHub Actions repository secret `GCP_SA_KEY`. Set `GCP_PROJECT_ID` to `hvac-app-515123` and `GCP_REGION` to `us-central1`. Keep the JSON file outside the repository and out of chat.
-4. Push to the Sprint 2 branch or rerun a previous Sprint 2 push workflow after completing setup. Open the workflow summary for the deployment result. Pull request runs do not deploy.
+Require review and both CI jobs on main. A merge submits cloudbuild.yaml and checks public /login. Record both the new and previous revision. Verify the full house-call journey using demo accounts and repeat after idle. Restore traffic to the previous healthy revision if verification fails. Review database changes separately before rollback.
 
-### Full application
+### Run the container
 
-For a full deployment, use `_DEPLOY_MODE=full` and pass `_SUPABASE_URL`, `_SUPABASE_PUBLISHABLE_KEY`, and `_SITE_URL` as build substitutions. Use the hosted project's publishable key and the final HTTPS application origin. Configure hosted Supabase migrations, email confirmation/SMTP, and redirect URLs before verifying signup, booking, and messaging. If enabling maps later, configure a restricted Mapbox token and verify map behavior separately.
-
-Back up records before applying migrations. Roll back application code separately from data; use forward database fixes when possible and never drop customer data as an automatic rollback. See [deployment preparation](docs/SPRINT-2.md#deployment-preparation).
+From the repository root run `docker build -t hvac-connect .` followed by `docker run --rm -p 8080:8080 hvac-connect` for the homepage. Open http://localhost:8080. For full mode export the four public variables above first. Supply each via `--build-arg NAME` to docker build, then via `-e NAME` to docker run. Use the actual browser origin for the site URL and a Supabase origin reachable from both browser and container. Use Linux containers on Windows Docker Desktop or a Linux Docker engine. Ctrl+C stops the container.

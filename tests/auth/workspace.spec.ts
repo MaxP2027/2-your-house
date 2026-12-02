@@ -139,6 +139,19 @@ test("customer and technician complete the booking and messaging journey through
     await customer
       .getByLabel("Service address", { exact: true })
       .fill("123 Synthetic Test Street, Chicago, IL");
+    await customer
+      .locator('input[type="file"]')
+      .setInputFiles({
+        name: "unit.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j7S8AAAAASUVORK5CYII=",
+          "base64",
+        ),
+      });
+    await expect(
+      customer.getByText("Image ready.", { exact: true }),
+    ).toBeVisible();
     await customer.getByLabel("Latitude", { exact: true }).fill("41.881234");
     await customer.getByLabel("Longitude", { exact: true }).fill("-87.631234");
     await customer
@@ -166,6 +179,18 @@ test("customer and technician complete the booking and messaging journey through
     await expect(
       requestCard.getByText("pending", { exact: true }),
     ).toBeVisible();
+    await requestCard
+      .getByRole("button", { name: "View private image" })
+      .click();
+    await expect(
+      requestCard.getByRole("link", { name: "Open image" }),
+    ).toBeVisible();
+    await technician
+      .getByRole("button", { name: "View booking update" })
+      .click();
+    await expect(
+      technician.getByRole("button", { name: "View booking update" }),
+    ).toHaveCount(0);
     await expect(requestCard).not.toContainText("123 Synthetic Test Street");
     await requestCard
       .getByRole("button", { name: "Open conversation", exact: true })
@@ -244,6 +269,21 @@ test("customer and technician complete the booking and messaging journey through
     await expect(
       customer.getByRole("log", { name: "Message history" }),
     ).toContainText("Our furnace clicks but does not produce heat.");
+    await customer
+      .getByRole("button", { name: "My requests", exact: true })
+      .click();
+    await customer.getByLabel("Visit date").fill("2000-01-01");
+    await expect(customer.getByRole("article")).toHaveCount(0);
+    await customer.getByLabel("Visit date").fill(futureDate);
+    await customer
+      .getByLabel("Status", { exact: true })
+      .selectOption("accepted");
+    await expect(
+      customer.getByRole("article").filter({ hasText: technicianName }),
+    ).toBeVisible();
+    await customer
+      .getByRole("button", { name: "Messages", exact: true })
+      .click();
     await customer.setViewportSize({ width: 390, height: 844 });
     const customerAxe = await new AxeBuilder({ page: customer })
       .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
@@ -317,6 +357,12 @@ test("customer and technician complete the booking and messaging journey through
           throw new Error("Local browser fixture cleanup failed.");
       }
       for (const id of ids.reverse()) {
+        const bucket = admin.storage.from("visit-photos");
+        const images = await bucket.list(id);
+        if (images.data?.length)
+          await bucket.remove(
+            images.data.map((image) => id + "/" + image.name),
+          );
         const result = await admin.auth.admin.deleteUser(id);
         if (result.error)
           throw new Error("Local browser fixture user cleanup failed.");

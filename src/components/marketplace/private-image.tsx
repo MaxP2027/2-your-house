@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 type Bucket = "technician-licenses" | "visit-photos";
@@ -18,6 +18,12 @@ export function ImagePicker({
 }) {
   const [notice, setNotice] = useState("");
   const sequence = useRef(0);
+  useEffect(
+    () => () => {
+      sequence.current++;
+    },
+    [],
+  );
   return (
     <label>
       Attach an image (JPEG, PNG or WebP, up to 5 MB)
@@ -27,6 +33,7 @@ export function ImagePicker({
         onChange={async (event) => {
           const current = ++sequence.current;
           const file = event.target.files?.[0];
+          const input = event.currentTarget;
           onChange(null, Boolean(file));
           setNotice("");
           if (!file) return;
@@ -60,10 +67,13 @@ export function ImagePicker({
               setNotice("Image ready.");
             }
           } catch (error) {
-            if (current === sequence.current)
+            if (current === sequence.current) {
+              input.value = "";
+              onChange(null, false);
               setNotice(
                 error instanceof Error ? error.message : "Unable to upload.",
               );
+            }
           }
         }}
       />

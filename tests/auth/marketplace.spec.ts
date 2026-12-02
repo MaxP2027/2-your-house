@@ -265,14 +265,91 @@ test("private booking, slot conflicts, messaging, and address access follow the 
         (value) => value.conversation_id === conversation.id,
       ),
     ).toHaveLength(2);
+    const licensePath = tech.id + "/" + randomUUID() + ".png";
+    const licenseUpload = await tech.direct.storage
+      .from("technician-licenses")
+      .upload(
+        licensePath,
+        Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j7S8AAAAASUVORK5CYII=",
+          "base64",
+        ),
+        { contentType: "image/png" },
+      );
+    expect(licenseUpload.error).toBeNull();
+    try {
+      await mutate(tech, { action: "submitLicense", photo_path: licensePath });
+      const review = {
+        action: "reviewLicense",
+        technician_id: tech.id,
+        submission_path: licensePath,
+        decision: "approved",
+      };
+      await mutate(tech, review, 403);
+      await mutate(unrelated, review, 403);
+      expect(
+        (
+          await unrelated.direct.storage
+            .from("technician-licenses")
+            .download(licensePath)
+        ).error,
+      ).toBeTruthy();
+      expect(
+        (
+          await admin.auth.admin.updateUserById(unrelated.id, {
+            app_metadata: { credential_reviewer: true },
+          })
+        ).error,
+      ).toBeNull();
+      expect(
+        (
+          await unrelated.api.post("/api/auth/login", {
+            data: { email: unrelated.email, password },
+          })
+        ).status(),
+      ).toBe(200);
+      await mutate(unrelated, review);
+      expect(await snapshot(winner)).toMatchObject({
+        technicians: expect.arrayContaining([
+          expect.objectContaining({
+            id: tech.id,
+            credential_status: "approved",
+          }),
+        ]),
+        licenses: [],
+      });
+    } finally {
+      await admin.storage.from("technician-licenses").remove([licensePath]);
+    }
     const imagePath = winner.id + "/" + randomUUID() + ".png";
     const storage = winner.direct.storage.from("visit-photos");
-    const uploaded = await storage.upload(imagePath, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j7S8AAAAASUVORK5CYII=", "base64"), {contentType:"image/png"});
+    const uploaded = await storage.upload(
+      imagePath,
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j7S8AAAAASUVORK5CYII=",
+        "base64",
+      ),
+      { contentType: "image/png" },
+    );
     expect(uploaded.error).toBeNull();
     try {
-      await mutate(winner,{action:"message",conversation_id:conversation.id,body:"Photo",photo_path:imagePath});
-      expect((await tech.direct.storage.from("visit-photos").download(imagePath)).error).toBeNull();
-      expect((await unrelated.direct.storage.from("visit-photos").download(imagePath)).error).toBeTruthy();
+      await mutate(winner, {
+        action: "message",
+        conversation_id: conversation.id,
+        body: "Photo",
+        photo_path: imagePath,
+      });
+      expect(
+        (await tech.direct.storage.from("visit-photos").download(imagePath))
+          .error,
+      ).toBeNull();
+      expect(
+        (
+          await unrelated.direct.storage
+            .from("visit-photos")
+            .download(imagePath)
+        ).error,
+      ).toBeTruthy();
     } finally {
       await admin.storage.from("visit-photos").remove([imagePath]);
     }

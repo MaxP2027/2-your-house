@@ -15,9 +15,11 @@ A web application connecting homeowners with independent HVAC technicians in the
 - Persistent private text conversations, with Realtime refresh and a five-second polling fallback.
 - Approximate job locations before acceptance; exact addresses available to the assigned technician while accepted or completed.
 
-Sprint 2 uses the request list and daily agenda. Customers enter location coordinates manually. Interactive maps are deferred and can be enabled later with a Mapbox public token. Profiles do not represent verified licenses.
+- Private photos on requests and messages, unread indicators and visit history filtered by date and status.
+- Manual license submission and designated reviewer approval. Directory cards display the review result.
+- Email password recovery with single-use links and a retry path.
 
-Photos, payments, password recovery, license review, calendar integrations, and route optimization are deferred. See the [Sprint 2 guide](docs/SPRINT-2.md) and [phase/verification report](docs/SPRINT-2-REPORT.md). The [original proposal](docs/PROJECT-PROPOSAL.md) records the wider intended product.
+A Mapbox public token enables interactive location selection and technician request markers. Without a token, use the agenda and manual coordinates. Live token verification and full hosted acceptance are tracked in [SCRUM-22](https://2yourhouse.atlassian.net/browse/SCRUM-22). See the [Sprint 2 verification report](docs/SPRINT-2-REPORT.md) for historical results and the [original proposal](docs/PROJECT-PROPOSAL.md) for the baseline.
 
 ## Start the app
 
@@ -29,7 +31,7 @@ npm.cmd ci
 npm.cmd run db:start
 ```
 
-For an existing local database, apply new migrations with `npx.cmd supabase migration up --local`. Avoid `db:reset` unless you intend to erase and rebuild disposable local data.
+If your existing local stack was started with Storage disabled, stop it using `npx.cmd supabase stop` (the default preserves local data), then run `npm.cmd run db:start` again. For an existing local database, apply new migrations with `npx.cmd supabase migration up --local`. Avoid `db:reset` unless you intend to erase and rebuild disposable local data.
 
 If `.env.local` is not already configured, copy [.env.example](.env.example) to `.env.local` and use values from `npx.cmd supabase status`:
 
@@ -50,7 +52,7 @@ Open **http://127.0.0.1:3000** and keep the terminal running. Confirm new accoun
 
 ## Technology
 
-Next.js App Router, React, TypeScript, CSS/Tailwind, Zod, Supabase Auth/PostgreSQL/Realtime, and Mapbox GL JS. SQL migrations and row-level security enforce permissions independently of the interface. Dependencies are pinned in `package.json` and `package-lock.json`.
+Next.js App Router, React, TypeScript, CSS/Tailwind, Zod, Supabase Auth/PostgreSQL/Storage/Realtime, and Mapbox GL JS. SQL migrations and row-level security enforce permissions independently of the interface. Dependencies are pinned in `package.json` and `package-lock.json`.
 
 ## Checks and production build
 

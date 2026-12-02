@@ -1,13 +1,14 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+
 export default function RecoveryForm({ reset }: { reset: boolean }) {
   const router = useRouter();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   return (
     <form
+      method="post"
       onSubmit={async (e) => {
         e.preventDefault();
         if (busy) return;
@@ -16,28 +17,26 @@ export default function RecoveryForm({ reset }: { reset: boolean }) {
         setBusy(true);
         setMessage("");
         try {
-          const client = createSupabaseBrowserClient();
-          if (!client)
-            throw Error("Account services are unavailable. Try again later.");
+          const password = String(values.get("password") || "");
+          if (reset && password !== values.get("confirm"))
+            throw Error("Passwords must match.");
+          const response = await fetch("/api/auth/recover", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(
+              reset ? { password } : { email: values.get("email") },
+            ),
+          });
+          const result = await response.json();
+          if (!response.ok)
+            throw Error(
+              result.error || "Recovery is unavailable. Try again later.",
+            );
           if (reset) {
-            const password = String(values.get("password"));
-            if (password !== values.get("confirm"))
-              throw Error("Passwords must match.");
-            const { error } = await client.auth.updateUser({ password });
-            if (error)
-              throw Error(
-                "Unable to update the password. Request a new link or choose another password.",
-              );
             form.reset();
             router.replace("/dashboard");
             router.refresh();
           } else {
-            const { error } = await client.auth.resetPasswordForEmail(
-              String(values.get("email")).trim(),
-              { redirectTo: window.location.origin + "/auth/confirm" },
-            );
-            if (error && (error.status === 429 || (error.status ?? 0) >= 500))
-              throw Error("Email service unavailable. Please try again later.");
             setMessage(
               "If this address has an account, a reset link will arrive by email.",
             );

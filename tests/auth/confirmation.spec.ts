@@ -150,3 +150,53 @@ for (const role of ["customer", "technician"] as const) {
     }
   });
 }
+
+test("recover a password by email and retry a consumed link", async ({
+  page,
+  request,
+}) => {
+  const email = "recovery-" + randomUUID() + "@example.test";
+  const created = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { full_name: "Recovery fixture", role: "customer" },
+  });
+  if (!created.data.user) throw Error("Unable to create recovery fixture");
+  try {
+    await page.goto("/login");
+    await page.getByRole("link", { name: "Forgot your password?" }).click();
+    await expect(page).toHaveURL(/\/recover$/);
+    await page.getByLabel("Email address").fill(email);
+    await page.getByRole("button", { name: "Send reset link" }).click();
+    await expect(page.getByRole("status")).toContainText(
+      "If this address has an account",
+    );
+    let link: string | null = null;
+    await expect
+      .poll(
+        async () => {
+          link = await confirmationLink(request, email);
+          return Boolean(link);
+        },
+        { timeout: 30000 },
+      )
+      .toBe(true);
+    await page.goto(link!);
+    await expect(page).toHaveURL(/\/reset-password$/);
+    const changed = password + "-new";
+    await page.getByLabel("New password", { exact: true }).fill(changed);
+    await page.getByLabel("Confirm password").fill(changed);
+    await page.getByRole("button", { name: "Save new password" }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    const login = await request.post("/api/auth/login", {
+      headers: { origin: baseURL },
+      data: { email, password: changed },
+    });
+    expect(login.status()).toBe(200);
+    await page.goto(link!);
+    await expect(page).toHaveURL(/\/recover\?expired=1$/);
+  } finally {
+    await admin.auth.admin.deleteUser(created.data.user.id);
+  }
+});

@@ -276,7 +276,7 @@ test("customer and technician complete the booking and messaging journey through
     await expect(customer.getByRole("article")).toHaveCount(0);
     await customer.getByLabel("Visit date").fill(futureDate);
     await customer
-      .getByLabel("Status", { exact: true })
+      .getByRole("combobox", { name: "Visit status", exact: true })
       .selectOption("accepted");
     await expect(
       customer.getByRole("article").filter({ hasText: technicianName }),

@@ -482,6 +482,7 @@ export default function Workspace({
                   <label className="inline-label">
                     Status
                     <select
+                      aria-label="Visit status"
                       value={statusFilter}
                       onChange={(e) => setStatusFilter(e.target.value)}
                     >

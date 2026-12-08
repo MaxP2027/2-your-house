@@ -116,6 +116,12 @@ jobs:
             --substitutions="_DEPLOY_MODE=full,_SUPABASE_URL=$SUPABASE_URL,_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY,_SITE_URL=$SITE_URL,_MAPBOX_TOKEN=$MAPBOX_TOKEN" --quiet
       - name: Verify public service
         run: |
-          url=$(gcloud run services describe hvac-app --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)')
-          curl --fail --retry 4 --retry-all-errors "$url/login" --output /dev/null
-          echo "Released $GITHUB_SHA to $url" >> "$GITHUB_STEP_SUMMARY"
+          revision=$(gcloud run services describe hvac-app --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.latestReadyRevisionName)')
+          test -n "$revision"
+          status=$(curl --silent --show-error --fail --retry 4 --retry-all-errors --max-time 15 \
+            --output /dev/null --write-out '%{http_code}' "$SITE_URL/login")
+          if [[ "$status" != 200 ]]; then
+            echo "::error::Expected HTTP 200 from the configured site login URL; got $status"
+            exit 1
+          fi
+          printf 'Released %s to %s (revision %s)\n' "$GITHUB_SHA" "$SITE_URL" "$revision" >> "$GITHUB_STEP_SUMMARY"

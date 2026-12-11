@@ -116,3 +116,25 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   }
 }
+
+.demo-request-map iframe,
+.demo-request-map .location-map {
+  display: block;
+  width: 100%;
+  height: clamp(16rem, 38vw, 24rem);
+  border: 1px solid var(--line);
+  background: var(--tint);
+}
+.demo-request-map .request-marker {
+  border-radius: 0.35rem;
+  background: var(--ink);
+  color: var(--surface);
+  padding: 0.35rem 0.65rem;
+}
+.demo-pin-fields {
+  display: grid;
+  gap: 0.5rem;
+}
+.demo-pin-fields legend {
+  font-weight: bold;
+}

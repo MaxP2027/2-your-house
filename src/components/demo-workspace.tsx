@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { z } from "zod";
+import DemoRequestMap from "./demo-request-map";
 import { Brand } from "@/components/brand";
 import "./demo-workspace.css";
 
@@ -13,6 +14,12 @@ const jobSchema = z.object({
   problem: z.string(),
   area: z.string(),
   address: z.string(),
+  pin: z
+    .object({
+      latitude: z.number().min(-85).max(85),
+      longitude: z.number().min(-180).max(180),
+    })
+    .optional(),
   status: z.enum(["Pending", "Accepted", "Declined"]),
   messages: z.array(z.object({ role: roleSchema, text: z.string() })),
 });
@@ -23,6 +30,7 @@ const seed: Job[] = [
     problem: "Furnace blows cold air",
     area: "North Park",
     address: "12 Sample Lane",
+    pin: { latitude: 41.98134, longitude: -87.71346 },
     status: "Pending",
     messages: [
       { role: "Customer", text: "The fan starts, but the air stays cold." },
@@ -95,11 +103,27 @@ function Desk({ role }: { role: Role }) {
       setNotice("Enter a problem, area and sample address.");
       return;
     }
+    const latitude = Number(field("latitude"));
+    const longitude = Number(field("longitude"));
+    if (
+      !field("latitude") ||
+      !field("longitude") ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      Math.abs(latitude) > 85 ||
+      Math.abs(longitude) > 180
+    ) {
+      setNotice(
+        "Enter a latitude from -85 to 85 and a longitude from -180 to 180.",
+      );
+      return;
+    }
     const request: Job = {
       id: crypto.randomUUID(),
       problem,
       area,
       address,
+      pin: { latitude, longitude },
       status: "Pending",
       messages: [{ role, text: problem }],
     };
@@ -185,6 +209,56 @@ function Desk({ role }: { role: Role }) {
                   />
                 </label>
               </div>
+              <fieldset className="demo-pin-fields">
+                <legend>Map pin</legend>
+                <p>
+                  Enter coordinates for your fictional visit, or use the North
+                  Park sample pin for Chicago (41.98134, -87.71346).
+                </p>
+                <div className="demo-fields">
+                  <label>
+                    Latitude
+                    <input
+                      name="latitude"
+                      type="number"
+                      step="any"
+                      min="-85"
+                      max="85"
+                      required
+                    />
+                  </label>
+                  <label>
+                    Longitude
+                    <input
+                      name="longitude"
+                      type="number"
+                      step="any"
+                      min="-180"
+                      max="180"
+                      required
+                    />
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  className="text-link"
+                  onClick={(event) => {
+                    const form = event.currentTarget.form;
+                    if (!form) return;
+                    for (const [name, value] of Object.entries({
+                      area: "North Park, Chicago",
+                      latitude: "41.98134",
+                      longitude: "-87.71346",
+                    })) {
+                      const input = form.elements.namedItem(name);
+                      if (input instanceof HTMLInputElement)
+                        input.value = value;
+                    }
+                  }}
+                >
+                  Use North Park sample pin
+                </button>
+              </fieldset>
               <button className="button button-primary">Send request</button>
             </form>
           </details>
@@ -225,6 +299,13 @@ function Desk({ role }: { role: Role }) {
                 ? " · " + job.address
                 : " · Street address available after acceptance"}
             </p>
+            {!customer && (
+              <DemoRequestMap
+                pin={job.pin}
+                area={job.area}
+                accepted={job.status === "Accepted"}
+              />
+            )}
             {!customer && job.status === "Pending" && (
               <div className="demo-actions">
                 {(["Accepted", "Declined"] as const).map((status) => (

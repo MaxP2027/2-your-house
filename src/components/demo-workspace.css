@@ -1,0 +1,118 @@
+.demo-main {
+  padding-block: 2.5rem 5rem;
+}
+.demo h1,
+.demo h2,
+.demo h3,
+.demo summary {
+  font-family: var(--display);
+  font-weight: 700;
+}
+.demo h1 {
+  font-size: clamp(3rem, 7vw, 6rem);
+  margin: 0.25rem 0;
+}
+.demo h2,
+.demo summary {
+  font-size: 2rem;
+  line-height: 1.1;
+}
+.demo h3 {
+  font-size: 1.65rem;
+  margin-top: 2rem;
+}
+.demo-roles,
+.demo-actions {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin: 1rem 0;
+}
+.demo-roles a {
+  padding: 0.75rem;
+  border-bottom: 2px solid var(--line);
+}
+.demo-roles [aria-current] {
+  color: var(--accent);
+  border-color: currentColor;
+  font-weight: bold;
+}
+.demo-compose,
+.demo-detail {
+  padding: clamp(1rem, 3vw, 2rem);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.demo summary {
+  cursor: pointer;
+}
+.demo form,
+.demo label {
+  display: grid;
+  gap: 0.45rem;
+}
+.demo form {
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.demo label {
+  font-weight: bold;
+}
+.demo input,
+.demo textarea {
+  padding: 0.7rem;
+  border: 1px solid var(--field-border);
+  border-radius: 0.25rem;
+  width: 100%;
+  background: white;
+  color: var(--ink);
+}
+.demo form button {
+  justify-self: start;
+}
+.demo-fields,
+.demo-grid {
+  display: grid;
+  gap: 1rem;
+}
+.demo-grid {
+  align-items: start;
+}
+.demo-feedback {
+  min-height: 1.5rem;
+}
+.demo aside ul {
+  margin-top: 1rem;
+}
+.demo aside button {
+  width: 100%;
+  text-align: left;
+  padding: 0.85rem;
+  border-bottom: 1px solid var(--line);
+}
+.demo aside button[aria-pressed="true"] {
+  background: var(--tint);
+  border-inline-start: 4px solid var(--ink);
+}
+.demo aside span {
+  display: block;
+  color: var(--muted);
+}
+.demo-detail ol li {
+  border-left: 3px solid var(--line);
+  padding: 0.4rem 0.8rem;
+  margin: 0.75rem 0;
+}
+.demo-detail p,
+.demo-detail h2,
+.demo aside strong {
+  overflow-wrap: anywhere;
+}
+@media (min-width: 48rem) {
+  .demo-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+  .demo-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+}

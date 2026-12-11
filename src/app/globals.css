@@ -183,13 +183,18 @@ button:disabled {
 .hero-copy {
   align-self: center;
 }
-.hero-copy h1 {
+.home-hero h1 {
+  grid-column: 1 / -1;
   font-family: var(--display);
-  font-size: clamp(4.15rem, 8vw, 7.5rem);
+  font-size: min(43vw, clamp(10.375rem, 20vw, 18.75rem));
   font-weight: 700;
   line-height: 0.89;
   letter-spacing: -0.022em;
   margin: 0 0 1.25rem;
+}
+.hero-copy h2 {
+  font: 700 clamp(2.5rem, 5vw, 4.5rem)/1 var(--display);
+  margin-bottom: 1rem;
 }
 .hero-copy > p {
   max-width: 39ch;

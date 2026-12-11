@@ -1,10 +1,12 @@
-# HVAC Connect
+# 2 YOUR HOUSE
 
 A web application connecting homeowners with independent HVAC technicians in their city.
 
 **Author:** Maximiliano Perez
 
-**Current increment:** Sprint 3. Track hosted acceptance in [SCRUM-22](https://2yourhouse.atlassian.net/browse/SCRUM-22).
+**Sprint 4 demo:** Open `/demo/customer` from the homepage. Enter a fictional problem, neighborhood and address. Send the request, switch to the technician view in the same tab, reply and accept the job. Switch back to see the reply and booking status. A technician can also decline a pending request. Each visit has its own conversation. The demo uses session storage and reveals the street address to the technician after acceptance. Close the tab to end the session. Real accounts and messages use the separate Supabase workspace.
+
+**Hosted acceptance:** Track hosted acceptance in [SCRUM-22](https://2yourhouse.atlassian.net/browse/SCRUM-22).
 
 ## What works in this increment
 

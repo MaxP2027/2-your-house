@@ -7,8 +7,12 @@ import type { MapPoint } from "./types";
 export default function LocationMap({
   points = [],
   onPick,
+  onUnavailable,
+  maxZoom,
 }: {
   points?: MapPoint[];
+  onUnavailable?: () => void;
+  maxZoom?: number;
   onPick?: (latitude: number, longitude: number) => void;
 }) {
   const container = useRef<HTMLDivElement>(null),
@@ -28,6 +32,13 @@ export default function LocationMap({
         container: container.current,
         accessToken: token,
         style: "mapbox://styles/mapbox/streets-v12",
+        // URL-restricted public tokens need the site origin on Mapbox requests.
+        transformRequest: (url) => ({
+          url,
+          ...(/^https:\/\/([a-z0-9-]+\.)*mapbox\.com\//i.test(url)
+            ? { referrerPolicy: "origin" as const }
+            : {}),
+        }),
         center: [-98, 39],
         zoom: 3,
       });
@@ -39,12 +50,14 @@ export default function LocationMap({
           Number(e.lngLat.lng.toFixed(6)),
         ),
       );
-      instance.on("error", () =>
+      instance.on("error", () => {
+        onUnavailable?.();
         setError(
           "The map could not load. Use the location fields or request list below.",
-        ),
-      );
+        );
+      });
     } catch {
+      onUnavailable?.();
       queueMicrotask(() =>
         setError(
           "This browser could not display the map. Use the location fields or request list below.",
@@ -58,7 +71,7 @@ export default function LocationMap({
       instance.remove();
       map.current = null;
     };
-  }, []);
+  }, [onUnavailable]);
   useEffect(() => {
     if (!map.current) return;
     markers.current.forEach((marker) => marker.remove());
@@ -96,10 +109,10 @@ export default function LocationMap({
     if (valid.length)
       map.current.fitBounds(bounds, {
         padding: 65,
-        maxZoom: onPick ? 15 : 11,
+        maxZoom: maxZoom ?? (onPick ? 15 : 11),
         duration: 0,
       });
-  }, [points, onPick]);
+  }, [points, onPick, maxZoom]);
   if (!process.env.NEXT_PUBLIC_MAPBOX_TOKEN)
     return (
       <div className="map-notice">

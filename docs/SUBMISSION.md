@@ -35,3 +35,9 @@ Codex also implemented the recovery form and private-image picker. Each reports 
 - The hosted smoke check uses the configured site origin and requires HTTP 200 at the sign-in route. A successful run records the Cloud Run revision. It is a startup check, not proof of real account flows.
 - For the cloud evidence, capture the successful main workflow, public URL, ready revision, and Cloud Run request or application logs for the synthetic demo. Use separate customer, technician, and unrelated accounts to verify booking, address visibility, private photos and messages, and a repeat visit after idle. Do not record credentials or real customer data.
 - Test the submission links in a signed-out session. If anonymous access is unavailable, record the limitation and get the instructor’s approval for a different way to share the evidence.
+
+## Sprint 4 grading walkthrough
+
+Open the homepage and choose **Try the customer demo**. Enter a fictional HVAC problem, neighborhood and street address, then send the request. Switch to **Technician view** in the same tab. Open the request, send a reply, and accept the job. The technician now sees the street address. Switch back to **Customer view** and check the decision and conversation. Refresh to verify persistence. Select the other sample job and decline it to check that the two conversations stay separate.
+
+This walkthrough uses browser session storage. It demonstrates the request and chat interfaces without creating a real booking or delivering messages between devices. Hosted Supabase registration and the separate-account walkthrough remain tracked in [SCRUM-24](https://2yourhouse.atlassian.net/browse/SCRUM-24) and [SCRUM-22](https://2yourhouse.atlassian.net/browse/SCRUM-22). Codex implemented the role views and the desktop/mobile regression test in tests/e2e/house-call-demo.spec.ts.

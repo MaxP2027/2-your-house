@@ -50,23 +50,21 @@ export default function Home() {
           className="site-container home-hero"
           aria-labelledby="home-title"
         >
+          <h1 id="home-title">2 YOUR HOUSE</h1>
           <div className="hero-copy">
-            <h1 id="home-title">
-              Find local
-              <br />
-              HVAC help.
-            </h1>
+            <h2>Local HVAC house calls.</h2>
             <p>
               Connect with independent heating and cooling technicians in your
               city. See when they’re available, request a visit, and message
               them in one place.
             </p>
             <div className="hero-actions">
-              <Link className="button button-primary" href={customerSignup}>
-                Find HVAC help <ArrowRight size={18} aria-hidden="true" />
+              <Link className="button button-primary" href="/demo/customer">
+                Try the customer demo{" "}
+                <ArrowRight size={18} aria-hidden="true" />
               </Link>
-              <a className="text-link" href="#for-technicians">
-                For technicians
+              <a className="text-link" href="/demo/technician">
+                Try the technician demo
               </a>
             </div>
           </div>
@@ -174,8 +172,8 @@ export default function Home() {
         </div>
       </footer>
       <div className="mobile-book">
-        <Link className="button button-primary" href={customerSignup}>
-          <Fan size={19} aria-hidden="true" /> Find HVAC help{" "}
+        <Link className="button button-primary" href="/demo/customer">
+          <Fan size={19} aria-hidden="true" /> Try the customer demo{" "}
           <ArrowRight className="mobile-arrow" size={18} aria-hidden="true" />
         </Link>
       </div>

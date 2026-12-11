@@ -7,7 +7,7 @@ export function Brand() {
       <span className="brand-mark" aria-hidden="true">
         <Fan size={22} strokeWidth={1.8} />
       </span>
-      HVAC Connect
+      2 YOUR HOUSE
     </Link>
   );
 }

@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 test("homepage navigation and role selection work", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    "Find local",
+    "2 YOUR HOUSE",
   );
   await page.getByRole("link", { name: "Log in", exact: true }).first().click();
   await expect(page).toHaveURL(/\/login$/);
@@ -17,10 +17,7 @@ test("homepage navigation and role selection work", async ({ page }) => {
   await page.getByLabel("Account type").selectOption("customer");
   await expect(page.getByLabel("Account type")).toHaveValue("customer");
   await page.goto("/");
-  await page
-    .getByRole("main")
-    .getByRole("link", { name: "Find HVAC help" })
-    .click();
+  await page.getByRole("link", { name: "Create a customer account" }).click();
   await expect(page.getByLabel("Account type")).toHaveValue("customer");
 });
 
@@ -68,7 +65,14 @@ test("homepage supports keyboard navigation", async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/);
 });
 
-for (const path of ["/", "/signup", "/login", "/check-email"]) {
+for (const path of [
+  "/",
+  "/signup",
+  "/login",
+  "/check-email",
+  "/demo/customer",
+  "/demo/technician",
+]) {
   test(`accessible page: ${path}`, async ({ page }) => {
     await page.goto(path);
     const results = await new AxeBuilder({ page })

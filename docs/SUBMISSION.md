@@ -41,3 +41,9 @@ Codex also implemented the recovery form and private-image picker. Each reports 
 Open the homepage and choose **Try the customer demo**. Enter a fictional HVAC problem, neighborhood and street address, then send the request. Switch to **Technician view** in the same tab. Open the request, send a reply, and accept the job. The technician now sees the street address. Switch back to **Customer view** and check the decision and conversation. Refresh to verify persistence. Select the other sample job and decline it to check that the two conversations stay separate.
 
 This walkthrough uses browser session storage. It demonstrates the request and chat interfaces without creating a real booking or delivering messages between devices. Hosted Supabase registration and the separate-account walkthrough remain tracked in [SCRUM-24](https://2yourhouse.atlassian.net/browse/SCRUM-24) and [SCRUM-22](https://2yourhouse.atlassian.net/browse/SCRUM-22). Codex implemented the role views and the desktop/mobile regression test in tests/e2e/house-call-demo.spec.ts.
+
+### Technician map demo
+
+Create a customer request with coordinates or choose **Use North Park sample pin**. The sample fills the neighborhood and coordinates. Select the visit in the technician inbox and compare the rounded area pin before acceptance with the submitted pin afterward. Each selected visit has its own map. The address field is a demo label; the coordinates position the pin. Older tab sessions with no pin can search the neighborhood instead.
+
+The build uses Mapbox GL JS when NEXT_PUBLIC_MAPBOX_TOKEN is set. Allow the exact demo origin in the public token settings and rebuild after changing it. Without a token, or after a Mapbox rendering error, an embedded OpenStreetMap map shows the pin. A map link and coordinates are also available. Online street tiles require network access. This is a single-tab demo with fictional locations.
